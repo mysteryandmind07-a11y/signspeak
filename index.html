@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignSpeak - Hand to Voice</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #bbdefb, #e3f2fd);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    video {
+      border: 3px solid #2196f3;
+      border-radius: 10px;
+      width: 480px;
+      height: 380px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.2);
+    }
+    h1 {
+      color: #0d47a1;
+      margin-bottom: 10px;
+    }
+    #output {
+      margin-top: 20px;
+      font-size: 26px;
+      color: #0d47a1;
+      font-weight: bold;
+      background: #ffffffbb;
+      padding: 10px 25px;
+      border-radius: 10px;
+    }
+    button {
+      margin-top: 15px;
+      padding: 10px 20px;
+      background: #2196f3;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    button:hover {
+      background: #1976d2;
+    }
+  </style>
+</head>
+<body>
+  <h1>🖐️ SignSpeak - Hand to Voice Converter</h1>
+  <video id="webcam" autoplay playsinline></video>
+  <div id="output">Detecting...</div>
+  <button onclick="speak()">🔊 Speak</button>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    const videoElement = document.getElementById('webcam');
+    const output = document.getElementById('output');
+
+    // Setup MediaPipe Hands
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+    });
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.7,
+    });
+
+    let lastGesture = "";
+    hands.onResults((results) => {
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+        const thumbTip = landmarks[4];
+        const indexTip = landmarks[8];
+        const middleTip = landmarks[12];
+        const ringTip = landmarks[16];
+        const pinkyTip = landmarks[20];
+        const wrist = landmarks[0];
+
+        const openFingers =
+          (indexTip.y < wrist.y ? 1 : 0) +
+          (middleTip.y < wrist.y ? 1 : 0) +
+          (ringTip.y < wrist.y ? 1 : 0) +
+          (pinkyTip.y < wrist.y ? 1 : 0);
+
+        let gesture = "Neutral";
+
+        // Simple gesture logic
+        if (openFingers >= 4) gesture = "Hello 👋";
+        else if (thumbTip.y < indexTip.y - 0.1) gesture = "Yes 👍";
+        else if (thumbTip.y > indexTip.y + 0.1) gesture = "No 👎";
+        else if (openFingers === 0) gesture = "Thank You ✊";
+        else if (indexTip.y < wrist.y && middleTip.y < wrist.y && ringTip.y > wrist.y && pinkyTip.y > wrist.y)
+          gesture = "Peace ✌️";
+        else if (indexTip.y < wrist.y && middleTip.y > wrist.y)
+          gesture = "Good ☝️";
+        else if (thumbTip.x < indexTip.x && pinkyTip.x > ringTip.x)
+          gesture = "Call Me 🤙";
+        else if (indexTip.y > wrist.y && middleTip.y > wrist.y && ringTip.y > wrist.y)
+          gesture = "Stop ✋";
+        else if (thumbTip.y > wrist.y && indexTip.y > wrist.y)
+          gesture = "Help 🤚";
+        else if (indexTip.x < thumbTip.x && pinkyTip.x > wrist.x)
+          gesture = "Love ❤️";
+
+        if (gesture !== lastGesture) {
+          output.innerText = gesture;
+          lastGesture = gesture;
+        }
+      } else {
+        output.innerText = "No hand detected";
+      }
+    });
+
+    // Camera setup
+    const camera = new Camera(videoElement, {
+      onFrame: async () => {
+        await hands.send({ image: videoElement });
+      },
+      width: 480,
+      height: 380,
+    });
+    camera.start();
+
+    // Text-to-Speech
+    function speak() {
+      const msg = new SpeechSynthesisUtterance(output.innerText);
+      window.speechSynthesis.speak(msg);
+    }
+  </script>
+</body>
+</html>
